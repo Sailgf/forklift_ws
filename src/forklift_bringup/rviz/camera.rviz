@@ -1,0 +1,37 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Global Options:
+    Fixed Frame: camera_color_optical_frame
+    Frame Rate: 25
+  Displays:
+    - Class: rviz_default_plugins/Image
+      Name: YOLO
+      Value: true
+      Enabled: true
+      Topic:
+        Value: /yolo/image
+        Depth: 2
+        Reliability Policy: Best Effort
+        Durability Policy: Volatile
+    - Class: rviz_default_plugins/Image
+      Name: Color
+      Value: false
+      Enabled: false
+      Topic:
+        Value: /camera/color
+        Depth: 2
+        Reliability Policy: Best Effort
+    - Class: rviz_default_plugins/Image
+      Name: Depth
+      Value: false
+      Enabled: false
+      Normalize Range: true
+      Topic:
+        Value: /camera/depth
+        Depth: 2
+        Reliability Policy: Best Effort
+Window Geometry:
+  Width: 1250
+  Height: 750

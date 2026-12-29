@@ -1,0 +1,48 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Global Options:
+    Fixed Frame: base_laser
+    Background Color: 17; 25; 37
+    Frame Rate: 30
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid (1 m)
+      Enabled: true
+      Plane Cell Count: 24
+      Cell Size: 1
+      Color: 96; 129; 155
+    - Class: rviz_default_plugins/Axes
+      Name: LD06
+      Enabled: true
+      Length: 0.35
+      Radius: 0.015
+      Reference Frame: base_laser
+    - Class: rviz_default_plugins/LaserScan
+      Name: LD06 Scan
+      Enabled: true
+      Topic:
+        Value: /scan
+        Reliability Policy: Best Effort
+        Durability Policy: Volatile
+        Depth: 5
+      Style: Points
+      Size (Pixels): 4
+      Color Transformer: FlatColor
+      Color: 61; 245; 188
+      Decay Time: 0
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Measure
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Scale: 85
+      Angle: 1.5707963
+      X: 0
+      Y: 0
+Window Geometry:
+  Height: 760
+  Width: 1100

@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<package format="3">
+  <!-- 包名必须与 setup.py 和 resource 里的标记文件一致。 -->
+  <name>camera_pkg</name>
+  <version>0.1.0</version>
+  <description>HP60C 同步图像采集与深度配准</description>
+  <maintainer email="liusir@localhost.local">liusir</maintainer>
+  <license>TODO: License declaration</license>
+  <!-- 运行依赖决定包之间的构建顺序，第三方模型和虚拟环境见工作空间说明。 -->
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-opencv</exec_depend>
+  <test_depend>python3-pytest</test_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>

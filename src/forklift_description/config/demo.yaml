@@ -1,0 +1,15 @@
+# 教学假设，不能作为真实叉车的外参。位置用米，角度用度。
+# 每一行依次是 x、y、z、roll、pitch、yaw。请保留小数点。
+static_tf_node:
+  ros__parameters:
+    # 以车体为参考，X 向前，Y 向左，Z 向上。
+    laser_pose: [0.45, 0.0, 0.25, 0.0, 0.0, 0.0]
+    camera_pose: [0.25, 0.15, 0.90, 0.0, 0.0, 0.0]
+    # 相机外壳到光学中心。先假设光心在参考点前 0.10 m。
+    optical_pose: [0.10, 0.0, 0.0, -90.0, 0.0, -90.0]
+tf_listener:
+  ros__parameters:
+    source_frame: camera_color_optical_frame
+    target_frame: base_link
+    # 光学坐标系 X 向右、Y 向下、Z 向前。这里模拟正前方 1.5 m 的点。
+    point_xyz: [0.0, 0.0, 1.5]
