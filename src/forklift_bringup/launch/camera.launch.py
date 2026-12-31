@@ -32,13 +32,21 @@ def generate_launch_description():
         value_type=float,
     )
 
+    # 只重映射订阅端。相机始终保留原图，开启校正时额外发布一张同时间戳的图。
+    wb_arg = launch.actions.DeclareLaunchArgument(
+        'white_balance', default_value='false', choices=['true', 'false'])
+    wb = launch.substitutions.LaunchConfiguration('white_balance')
+    wb_enabled = launch_ros.parameter_descriptions.ParameterValue(wb, value_type=bool)
+    color_input = launch.substitutions.IfElseSubstitution(
+        wb, if_value='/camera/color_corrected', else_value='/camera/color')
+
     # 第三步，分别创建发布图像和处理图像的节点启动动作。
     # parameters 将取到的值交给节点中同名的 ROS 参数。
     action_node_camera = launch_ros.actions.Node(
         package='camera_pkg',
         executable='camera_node',
         name='camera_node',
-        parameters=[{'device': device}],
+        parameters=[{'device': device, 'white_balance': wb_enabled}],
         output='screen',
         on_exit=launch.actions.Shutdown(),
     )
@@ -49,6 +57,7 @@ def generate_launch_description():
         package='yolo_pkg',
         executable='yolo_node',
         name='yolo_node',
+        remappings=[('/camera/color', color_input)],
         parameters=[{'conf': conf}],
         output='screen',
         on_exit=launch.actions.Shutdown(),
@@ -72,6 +81,7 @@ def generate_launch_description():
     # 第五步，汇总启动动作。只有列入启动描述的动作才会交给 launch 执行。
     launch_description = launch.LaunchDescription([
         action_declare_arg_device,
+        wb_arg,
         action_declare_arg_conf,
         action_declare_arg_rviz,
         action_node_camera,

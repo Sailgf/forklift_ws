@@ -11,6 +11,10 @@ def decode(outputs, classes, conf, iou=0.7):
     if outputs is None or len(outputs) != 6:
         raise RuntimeError('RKNN 输出异常，建议核对转换脚本和模型版本')
     # 用形状区分输出，避免依赖转换工具给出的顺序。
+    shapes = {(1, c, 480//s, 640//s) for s in (8, 16, 32) for c in (4, classes)}
+    # 四类模型的分类张量与距离张量同形，不能靠形状区分，拒绝静默覆盖。
+    if len(shapes) != 6 or {a.shape for a in outputs} != shapes:
+        raise ValueError(f'六个输出与类别数不匹配或形状有歧义：{[a.shape for a in outputs]}')
     maps = {a.shape: a[0] for a in outputs}
     candidates = []
     for stride in (8, 16, 32):
@@ -49,11 +53,18 @@ def decode(outputs, classes, conf, iou=0.7):
 
 
 class Detector:
-    def __init__(self, models, mask=None):
+    def __init__(self, models, mask=None, name='yolo26n'):
+        # 同名权重与标签成对加载，不能在选错模型时静默回退到另一个模型。
+        if name not in ('yolo26n', 'rack_frame_v1'):
+            raise ValueError(f'未知模型 {name}')
+        self.labels = json.loads((models / f'{name}.json').read_text())
+        if not isinstance(self.labels, list) or (
+                self.labels != ['rack_frame'] if name == 'rack_frame_v1' else len(self.labels) != 80):
+            raise ValueError(f'{name} 的类别文件不匹配')
         from rknnlite.api import RKNNLite
-        self.labels = json.loads((models / 'yolo26n.json').read_text())
         self.runtime = RKNNLite()
-        if self.runtime.load_rknn(str(models / 'yolo26n.rknn')) != 0:
+        if self.runtime.load_rknn(str(models / f'{name}.rknn')) != 0:
+            self.close()
             raise RuntimeError('加载 RKNN 模型失败')
         if mask is None:
             mask = RKNNLite.NPU_CORE_0_1_2
@@ -61,12 +72,16 @@ class Detector:
             self.close()
             raise RuntimeError('RK3588S NPU 初始化失败，请检查驱动和运行库')
 
-    def predict(self, color, conf):
+    def infer_raw(self, color):
+        """保留原始六张量供离线核验，实时检测也走相同的颜色转换。"""
         if color.shape != (480, 640, 3) or color.dtype != np.uint8:
             raise ValueError('模型需要 HP60C 640×480 BGR8 图像')
         # 尺寸与 HP60C 完全一致，无需缩放或补边。模型已内置除以 255。
         rgb = cv2.cvtColor(color, cv2.COLOR_BGR2RGB)
-        outputs = self.runtime.inference(inputs=[rgb[None]], data_format=['nhwc'])
+        return self.runtime.inference(inputs=[rgb[None]], data_format=['nhwc'])
+
+    def predict(self, color, conf):
+        outputs = self.infer_raw(color)
         return decode(outputs, len(self.labels), conf)
 
     def close(self):

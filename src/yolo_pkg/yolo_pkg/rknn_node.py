@@ -41,6 +41,8 @@ def draw_distance(canvas, x, y, z):
 class NpuYolo(Node):
     def __init__(self):
         super().__init__('yolo_node')
+        # 只在启动时选模型。通过参数切换，不替换原来的通用模型文件。
+        self.model_name = self.declare_parameter('model', 'yolo26n').value
         self.conf = self.declare_parameter('conf', 0.25).value
         if not 0 < self.conf < 1:
             raise ValueError('conf 必须在 0 和 1 之间')
@@ -99,11 +101,12 @@ class NpuYolo(Node):
         header = color_msg.header
         data = {'stamp': {'sec': header.stamp.sec, 'nanosec': header.stamp.nanosec},
                 'frame_id': header.frame_id, 'center_z_m': measure(depth, 320, 240),
-                'objects': objects, 'backend': 'rknn', 'predict_ms': round(elapsed, 2)}
+                'objects': objects, 'backend': 'rknn', 'model': self.model_name,
+                'predict_ms': round(elapsed, 2)}
         self.boxes.publish(String(data=json.dumps(data, ensure_ascii=False, allow_nan=False)))
         if canvas is None:
             return
-        cv2.putText(canvas, f'RKNN  {elapsed:.0f} ms  objects: {len(objects)}', (10, 465),
+        cv2.putText(canvas, f'RKNN {self.model_name}  {elapsed:.0f} ms  objects: {len(objects)}', (10, 465),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 240, 255), 2)
         # 最后统一绘制距离，防止后画的检测框覆盖前面目标的读数。
         for x, y, z in marks:
@@ -138,9 +141,9 @@ def main():
     thread = threading.Thread(target=subscribe, daemon=True)
     try:
         # 在主线程创建、调用、释放 RKNN 上下文。后台线程只接收消息。
-        model = Detector(get_package_share_path('yolo_pkg') / 'models')
+        model = Detector(get_package_share_path('yolo_pkg') / 'models', name=node.model_name)
         thread.start()
-        node.get_logger().info('RKNN 已就绪，等待 HP60C 配对图像')
+        node.get_logger().info(f'RKNN {node.model_name} 已就绪，等待 HP60C 配对图像')
         while rclpy.ok() and not stop.is_set() and thread.is_alive():
             try:
                 pair = node.pending.get(timeout=0.5)

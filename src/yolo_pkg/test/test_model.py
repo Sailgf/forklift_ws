@@ -10,3 +10,10 @@ def test_installed_weights():
     weights = models / 'yolo26n.pt'
     if weights.exists():
         assert weights.stat().st_size > 1000000
+
+
+def test_rack_weights():
+    """从 ROS 安装目录核对实际可用的立架模型和单类标签。"""
+    models = get_package_share_path('yolo_pkg') / 'models'
+    assert (models / 'rack_frame_v1.rknn').stat().st_size > 1000000
+    assert json.loads((models / 'rack_frame_v1.json').read_text()) == ['rack_frame']

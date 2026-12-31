@@ -10,6 +10,7 @@ from rclpy.executors import ExternalShutdownException
 from sensor_msgs.msg import CameraInfo, Image
 from std_msgs.msg import Header
 
+from camera_pkg.white_balance import WhiteBalance
 from camera_pkg.frame_rate import FrameRate
 from camera_pkg.hp60c import DEPTH_BYTES, DepthRegistration
 from camera_pkg.image_utils import to_image
@@ -27,6 +28,12 @@ class CameraNode(Node):
         # create_publisher 的三个参数是消息类型、话题名、队列深度。
         # 图像很大，只保留最近两帧，避免处理变慢时积压大量旧数据。
         self.color_pub = self.create_publisher(Image, '/camera/color', 2)
+        # 白平衡只在启动时选择。关闭时不创建额外发布者，也不增加校正开销。
+        enabled = self.declare_parameter('white_balance', False).value
+        self.wb = WhiteBalance() if enabled else None
+        if enabled:
+            self.corrected_pub = self.create_publisher(Image, '/camera/color_corrected', 2)
+        self.get_logger().info(f'软件白平衡 {"开启" if enabled else "关闭"}，原图保留在 /camera/color')
         self.depth_pub = self.create_publisher(Image, '/camera/depth', 2)
         self.info_pub = self.create_publisher(CameraInfo, '/camera/color/camera_info', 2)
         self.registration = None
@@ -79,7 +86,7 @@ class CameraNode(Node):
 
     def publish_frame(self):
         ok, raw = self.cap.read()
-        # 这是主机收到帧的时刻。三个话题共用同一时间戳，方便订阅端精确配对。
+        # 这是主机收到帧的时刻。所有图像共用同一时间戳，方便订阅端精确配对。
         stamp = self.get_clock().now().to_msg()
         # 仅跳过解码和发布，避免停读相机后在缓冲区积压旧帧。
         now = time.monotonic()
@@ -96,6 +103,10 @@ class CameraNode(Node):
         header = Header(stamp=stamp, frame_id='camera_color_optical_frame')
         self.info.header = header
         self.color_pub.publish(to_image(color, 'bgr8', header))
+        # 两路彩色图共享采集时间戳与光学坐标系，均可与同一张深度图配对。
+        if self.wb is not None:
+            corrected = self.wb.apply(color)
+            self.corrected_pub.publish(to_image(corrected, 'bgr8', header))
         self.depth_pub.publish(to_image(depth, '16UC1', header))
         self.info_pub.publish(self.info)
 
