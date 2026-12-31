@@ -2,6 +2,8 @@
 
 本项目能读取 HP60C 和 LD06，在一个 RViz2 窗口显示检测图与激光扫描。联合显示不做相机与雷达的空间配准，尚未计算货架位姿或控制底盘。YOLO 使用通用模型。
 
+[香橙派 LD06 与 HP60C 部署指南](../deploy/orangepi/README.md) 包含板端启动、远程显示和话题检查。
+
 [TF2 专题实验](src/forklift_description/README.md) 可执行 `./run.sh tf`，无需连接硬件。
 
 ## 第一课：运行和观察

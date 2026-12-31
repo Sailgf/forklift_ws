@@ -1,4 +1,5 @@
 """第一课：采集 HP60C 复合帧，向 ROS 2 发布同步的彩色图和深度图。"""
+import time
 import site
 site.addsitedir("/usr/lib/python3/dist-packages")  # 补充系统安装的 ROS 依赖
 import cv2
@@ -9,6 +10,7 @@ from rclpy.executors import ExternalShutdownException
 from sensor_msgs.msg import CameraInfo, Image
 from std_msgs.msg import Header
 
+from camera_pkg.frame_rate import FrameRate
 from camera_pkg.hp60c import DEPTH_BYTES, DepthRegistration
 from camera_pkg.image_utils import to_image
 
@@ -18,6 +20,10 @@ class CameraNode(Node):
         super().__init__('camera_node')
         # 参数可以从命令行覆盖，不需要修改代码。0 对应 /dev/video0。
         self.index = self.declare_parameter('device', 0).value
+        # 保持 USB 连续读取。原工程默认不限速，板端可限制无线传图频率。
+        fps = self.declare_parameter('publish_fps', 0.0).value
+        # 传感器固定以 30 Hz 请求采集。目标为 30 或更高时不做二次限流。
+        self.rate = FrameRate(0.0 if 30 <= fps < float('inf') else fps)
         # create_publisher 的三个参数是消息类型、话题名、队列深度。
         # 图像很大，只保留最近两帧，避免处理变慢时积压大量旧数据。
         self.color_pub = self.create_publisher(Image, '/camera/color', 2)
@@ -75,6 +81,10 @@ class CameraNode(Node):
         ok, raw = self.cap.read()
         # 这是主机收到帧的时刻。三个话题共用同一时间戳，方便订阅端精确配对。
         stamp = self.get_clock().now().to_msg()
+        # 仅跳过解码和发布，避免停读相机后在缓冲区积压旧帧。
+        now = time.monotonic()
+        if ok and not self.rate.ready(now):
+            return
         pair = self.decode(raw.tobytes()) if ok else None
         if pair is None:
             self.bad_frames += 1

@@ -14,4 +14,9 @@ def run_vision(module):
 
 
 def camera_main():
-    run_vision('camera_pkg.camera_node')
+    # 电脑沿用原来的视觉环境。香橙派单独采集时只需系统 OpenCV 和 NumPy。
+    if (Path.home() / 'venvs/ros_learn/bin/python').is_file():
+        run_vision('camera_pkg.camera_node')
+    else:
+        from camera_pkg.camera_node import main
+        main()
